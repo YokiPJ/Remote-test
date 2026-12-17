@@ -1,0 +1,32 @@
+# Validação
+
+## Sem aparelho
+
+Execute `bash scripts/test-fast.sh` em `silent-lab/apkprobe`. Os testes Java usam buffers sintéticos, cabeçalhos HTTP, fila e JPEG; os testes Node verificam fragmentação, métricas, canvas mock, PRNG e automação. Não simulam as APIs Android. O lint checa sintaxe JS/Bash, manifest, presença de arquivos e links Markdown locais. A CI inclui Java 8/17 e build Android unsigned.
+
+## Com aparelho próprio
+
+Instale um APK compatível com sua chave local. Não desinstale apps nem altere segurança automaticamente. O runner não liga/desliga a tela, não carrega o aparelho nem solicita permissões especiais.
+
+```sh
+node scripts/physical.mjs --mode=gl --fps=30 --size=360
+node scripts/physical.mjs --mode=avc --matrix --seconds=6
+node scripts/physical.mjs --mode=mjpeg --fps=30 --size=720 --seconds=10
+node scripts/physical.mjs --mode=avc --scenario=locked --seconds=20
+node scripts/physical.mjs --mode=avc --scenario=background --seconds=10
+node scripts/physical.mjs --mode=avc --scenario=no-audio --seconds=10
+node scripts/physical.mjs --mode=avc --inject-failure
+node scripts/physical.mjs --mode=avc --fallback
+```
+
+Bloqueie o aparelho manualmente antes do cenário locked. Background verifica operação no display próprio, não a visibilidade de outros apps. No-audio desabilita o áudio do próprio jogo, sem interceptar áudio do sistema. O teste de erro injeta falha após criação de recursos e verifica os flags de liberação. Matriz usa 360p/720p e 30/60 FPS; GL tem resolução pequena histórica de 480×270. Não confunda alvos com taxa medida.
+
+O runner verifica temperatura da bateria (<39,5 °C), saúde reportada, carga ≥25%, ausência de carregamento e disponibilidade de telemetria. O limite é conservador para o dispositivo histórico, não garantia de segurança. Pare se houver calor anormal, instabilidade, inchaço ou odor. Nunca rode indefinidamente.
+
+Resultados JSON locais em `results/` (ignorado). Dados incluem data, commit quando disponível, modelo, Android, SoC, encoder, bateria inicial/final, resolução, alvo, FPS médio, contadores e erros categorizados. O cliente HTTP conta pacotes recebidos; **não** afirma decodificação, FPS do monitor ou latência visual. Valores não medidos são null, não zero. PTS duplicado é timestamp repetido, não igualdade visual de imagens.
+
+Para medir latência até o canvas, abra o player em Chrome compatível, sincronize relógios por amostras RTT e passe `?offset=<ms>` (relógio Android menos relógio do cliente). Sem sincronização, descarte a estimativa. O objeto `window.liveStats` contém latências recentes (janela de 120), bytes, frames, keyframes, descartes e PTS duplicados. Use as funções de estatística em `assets/player.js` para média, mediana, P95 e P99. Medição termina no desenho do canvas, não na apresentação física nem na latência input-to-photon. ResetPending é estimativa de frames enfileirados descartados.
+
+## Evidência anterior à revisão
+
+Commit original `39fe9cb502d14a6ca8558cbfd1cb8ab303c40a39`, V11, POCO X3 Pro / Android 13 / Snapdragon 860: 90 s bloqueado, 2.597 frames MP4, 28,51 FPS médio, 54 eliminações registradas, 510 disparos, cinco partidas; 2.244 frames recebidos/decodificados na última amostra de PC; latência final mediana estimada 111 ms, P95 final 161 ms, bateria 35,0 → 36,2 °C. São medidas históricas, não execução da CI; logs brutos/IDs foram mantidos fora do Git. Condição de carga não foi registrada de forma confiável no teste original. V10 60 FPS foi pico, não sustentação. Não há teste de várias horas nem medição física do monitor.

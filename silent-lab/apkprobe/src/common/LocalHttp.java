@@ -47,7 +47,7 @@ final class LocalHttp {
     }
     static void ascii(OutputStream out, String value) throws IOException { out.write(value.getBytes(StandardCharsets.US_ASCII)); }
     static void response(OutputStream out, String status, String type, byte[] body) throws IOException {
-        ascii(out,"HTTP/1.1 "+status+"\r\nContent-Type: "+type+"\r\nContent-Length: "+body.length+"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n");
+        ascii(out,"HTTP/1.1 "+status+"\r\nContent-Type: "+type+"\r\nContent-Length: "+body.length+"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n");
         out.write(body); out.flush();
     }
 }

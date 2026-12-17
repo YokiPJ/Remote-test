@@ -31,7 +31,7 @@ public final class MjpegStream implements AutoCloseable {
         if(!"/stream".equals(path)){LocalHttp.response(out,"404 Not Found","text/plain",new byte[0]);return;}
         synchronized(this){if(active!=null){LocalHttp.response(out,"409 Conflict","text/plain",new byte[0]);return;}active=s;latest=null;progress=SystemClock.elapsedRealtime();clients.incrementAndGet();}
         try{
-            LocalHttp.ascii(out,"HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=frame\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");out.flush();
+            LocalHttp.ascii(out,"HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=frame\r\nCache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nConnection: close\r\n\r\n");out.flush();
             int prev=frames.get();
             while(running){Frame f=latest;if(f!=null&&f.seq>prev){drops.addAndGet(Math.max(0,f.seq-prev-1));LocalHttp.ascii(out,"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "+f.jpeg.length+"\r\n\r\n");out.write(f.jpeg);LocalHttp.ascii(out,"\r\n");out.flush();prev=f.seq;sent.incrementAndGet();sentBytes.addAndGet(f.jpeg.length);progress=SystemClock.elapsedRealtime();}Thread.sleep(15);}
         }finally{synchronized(this){active=null;clients.decrementAndGet();latest=null;}}

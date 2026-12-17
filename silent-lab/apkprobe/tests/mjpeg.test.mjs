@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {jpegDimensions,MjpegParser} from '../scripts/mjpeg.mjs';
+const jpeg=Buffer.from([255,216,255,192,0,8,8,1,104,2,128,0,255,217]);
+test('JPEG metadata and fragmented MJPEG boundary',()=>{assert.deepEqual(jpegDimensions(jpeg),{width:640,height:360});let frame=Buffer.concat([Buffer.from('--frame\r\nContent-Type: image/jpeg\r\nContent-Length: '+jpeg.length+'\r\n\r\n'),jpeg,Buffer.from('\r\n')]);let p=new MjpegParser();assert.deepEqual(p.push(frame.subarray(0,20)),[]);let f=p.push(frame.subarray(20));assert.equal(f.length,1);assert.equal(f[0].width,640);assert.equal(f[0].height,360);});
+test('reject malformed JPEG and excessive length',()=>{assert.throws(()=>jpegDimensions(Buffer.from([1,2,3])));assert.throws(()=>new MjpegParser().push(Buffer.from('--frame\r\nContent-Length: 5000000\r\n\r\n')));});

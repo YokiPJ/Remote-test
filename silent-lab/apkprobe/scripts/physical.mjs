@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+import {spawn,spawnSync} from 'node:child_process';
+import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
+import {FrameParser} from '../assets/player.js';import {MjpegParser} from './mjpeg.mjs';import {parseBattery,report} from './results.mjs';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const cfg=JSON.parse(fs.readFileSync(path.join(root,'assets/lab-config.json'),'utf8'));
+const pkg='com.yoki.silentprobe';
+const opts=Object.fromEntries(process.argv.slice(2).map(a=>{let [k,...v]=a.replace(/^--/,'').split('=');return [k,v.join('=')||'1'];}));
+const mode=opts.mode||'avc',scenario=opts.scenario||'normal',seconds=Number(opts.seconds||6);
+if(!['avc','mjpeg','gl'].includes(mode)||!['normal','locked','background','no-audio'].includes(scenario)||!Number.isInteger(seconds)||seconds<1||seconds>90)throw Error('Invalid mode/scenario/duration');
+const adb=(...args)=>{let r=spawnSync('adb',args,{encoding:'utf8',timeout:5000});if(r.status!==0)throw Error('ADB command failed: '+args[0]);return r.stdout.trim();};
+const battery=()=>parseBattery(adb('shell','dumpsys','battery'));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function safe(b){return b.temperatureC!==null&&b.temperatureC<cfg.thermalStopTenths/10&&b.health===2&&b.level>=25&&!b.charging;}
+function commit(){let r=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8',cwd:root});return process.env.COMMIT_SHA|| (r.status===0?r.stdout.trim():null);}
+let metadata={commit:commit(),device:adb('shell','getprop','ro.product.model'),android:adb('shell','getprop','ro.build.version.release'),soc:adb('shell','getprop','ro.soc.model')||adb('shell','getprop','ro.board.platform'),scenario};
+if(adb('get-state')!=='device')throw Error('Authorized ADB device required');
+async function consume(url,kind,signal,stats){
+  let response=await fetch(url,{signal,cache:'no-store'});if(!response.ok)throw Error('stream HTTP '+response.status);
+  const parser=kind==='avc'?new FrameParser():new MjpegParser();let previous=null;
+  for await(const chunk of response.body){
+    for(const p of parser.push(chunk)){
+      stats.received++;stats.bytes+=p.data.length;
+      if(kind==='avc'){if(p.key)stats.keyframes++;if(p.timestamp===previous)stats.duplicatePts++;previous=p.timestamp;}
+      else{if(p.width!==640||p.height!==360)throw Error('MJPEG frame dimensions');}
+    }
+  }
+  if(kind==='avc')parser.finish();
+}
+async function run(kind,fps,size,inject=false){
+  const before=battery();if(!safe(before))throw Error('Battery guard: stop (temperature, charge, health or telemetry)');
+  if(scenario==='locked'&&!/mWakefulness=(Asleep|Dozing)/.test(adb('shell','dumpsys','power')))throw Error('Lock the phone manually first');
+  let port,proc,watch,deadline,controller=new AbortController(),stopped=null,raw='',client=null,clientPromise=null,clientError=null,finished=false;
+  try{
+    if(kind!=='gl')port=adb('forward','tcp:0','localabstract:'+(kind==='avc'?'yoki_silent_avc_v10':'yoki_silent_game_preview_v8'));
+    const probe=kind==='avc'?'AvcProbe':kind==='mjpeg'?'WebProbe':'Probe';
+    const args=['shell','am','instrument','-w','-e','fps',String(fps),'-e','size',String(size),'-e','seconds',String(seconds),'-e','scenario',scenario,'-e','seed',String(cfg.seed)];
+    if(kind!=='gl')args.push('-e','stream','1','-e','autoplay','1');
+    if(inject)args.push('-e','inject_failure','1');
+    args.push(pkg+'/.'+probe);
+    proc=spawn('adb',args,{stdio:['ignore','pipe','pipe']});
+    const done=new Promise((resolve,reject)=>{proc.once('error',reject);proc.once('exit',()=>{finished=true;resolve();});});
+    proc.stdout.on('data',v=>raw+=v);proc.stderr.on('data',v=>raw+=v);
+    function stop(reason){if(stopped)return;stopped=reason;controller.abort();try{adb('shell','am','force-stop',pkg);}catch{}}
+    watch=setInterval(()=>{try{if(!safe(battery()))stop('battery_guard');}catch{stop('telemetry_failed');}},2000);
+    deadline=setTimeout(()=>stop('timeout'),(seconds+25)*1000);
+    if(port&&!inject){
+      const base='http://127.0.0.1:'+port;
+      let ready=false;for(let i=0;i<30&&!finished&&!stopped;i++){try{let r=await fetch(base+'/',{signal:AbortSignal.timeout(1000)});if(r.ok){await r.text();ready=true;break;}}catch{}await sleep(200);}
+      if(ready){client={received:0,bytes:0,keyframes:0,duplicatePts:0,decoded:null,dropped:null,latencies:[]};clientPromise=consume(base+(kind==='avc'?'/video':'/stream'),kind,controller.signal,client).catch(e=>{clientError=e.name;});}
+      else clientError='server_not_ready';
+    }
+    await done;if(clientPromise)await Promise.race([clientPromise,sleep(1500)]);
+    const r=report({metadata:{...metadata,mode:kind,requestedFps:fps,requestedSize:size,expectedInjectedFailure:inject},raw,client,batteryStart:before,batteryEnd:battery()});
+    if(stopped||clientError)r.ok=false;
+    if(!inject&&kind!=='gl'&&(!client||client.received<1))r.ok=false;
+    if(!inject&&r.details.display_released!==true)r.ok=false;
+    r.stopped=stopped;r.clientError=clientError;
+    r.expectedFailurePassed=inject&&r.instrumentationCode===0&&r.details.display_released===true&&r.details.codec_released===true&&r.details.input_surface_released===true&&r.details.mux_released===true&&!r.failureKeys.some(k=>k.startsWith('cleanup_'));
+    fs.mkdirSync(path.join(root,'results'),{recursive:true});
+    const file=path.join(root,'results',new Date().toISOString().replace(/[:.]/g,'-')+'-'+kind+'.json');
+    fs.writeFileSync(file,JSON.stringify(r,null,2)+'\n');console.log(JSON.stringify({file,ok:r.ok,expectedFailurePassed:r.expectedFailurePassed,frames:r.frames,temperatureC:r.batteryEnd.temperatureC,stopped}));
+    return r;
+  }finally{
+    clearInterval(watch);clearTimeout(deadline);controller.abort();
+    if(proc&&!finished){try{adb('shell','am','force-stop',pkg);}catch{}proc.kill();}
+    if(port)try{adb('forward','--remove','tcp:'+port);}catch{}
+  }
+}
+if(opts.matrix&&mode==='gl')throw Error('Use AVC for the FPS/resolution matrix');
+const matrix=opts.matrix?[[30,360],[60,360],[30,720],[60,720]]:[[Number(opts.fps||30),Number(opts.size||720)]];
+let all=true;
+for(const [fps,size] of matrix){
+  if(![30,60].includes(fps)||![360,720].includes(size))throw Error('FPS 30/60 and size 360/720 only');
+  let r=await run(mode,fps,size,opts['inject-failure']==='1');
+  let ok=opts['inject-failure']?r.expectedFailurePassed:r.ok;
+  if(!ok&&opts.fallback&&mode==='avc'&&!opts['inject-failure']&&!r.stopped&&r.details.cleanup==='released'&&safe(battery())){
+    let fallback=await run('mjpeg',30,size);console.log('Explicit fallback '+(fallback.ok?'passed':'failed')+'; AVC failure retained');
+  }
+  all&&=!!ok;if(!ok||!safe(battery()))break;
+}
+process.exitCode=all?0:1;

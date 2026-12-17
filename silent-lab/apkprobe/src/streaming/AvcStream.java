@@ -61,7 +61,7 @@ public final class AvcStream implements AutoCloseable {
         Client own=new Client(s);
         synchronized(this){if(client!=null){LocalHttp.response(out,"409 Conflict","text/plain",new byte[0]);return;}client=own;}
         try{
-            LocalHttp.ascii(out,"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n");out.flush();
+            LocalHttp.ascii(out,"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nCross-Origin-Resource-Policy: same-origin\r\nConnection: close\r\n\r\n");out.flush();
             while(running){FramePacket p=own.queue.poll(300);if(p==null)continue;p.write(out);out.flush();sent.incrementAndGet();sentBytes.addAndGet(p.data.length);own.progress=SystemClock.elapsedRealtime();}
         }finally{
             synchronized(this){if(client==own)client=null;}
