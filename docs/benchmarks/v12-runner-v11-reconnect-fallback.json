@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "stage": "v12-host-runner-on-installed-v11",
+  "apkVersionCode": 11,
+  "apkVersionName": "2.0",
+  "android": 13,
+  "deviceModel": "POCO X3 Pro",
+  "scope": "HTTP transport; no browser decode or canvas latency measured",
+  "avcReconnect": {
+    "date": "2026-12-17T17:49:30.952Z",
+    "ok": true,
+    "requestedSeconds": 20,
+    "resolution": "1280x720",
+    "targetFps": 30,
+    "batteryStart": {
+      "temperatureC": 32.5,
+      "level": 68,
+      "health": 2,
+      "charging": false,
+      "status": 3,
+      "present": true
+    },
+    "batteryEnd": {
+      "temperatureC": 32.5,
+      "level": 68,
+      "health": 2,
+      "charging": false,
+      "status": 3,
+      "present": true
+    },
+    "frames": {
+      "encoded": 578,
+      "sent": 517,
+      "received": 458,
+      "decoded": null,
+      "serverDropped": 20,
+      "clientDropped": null,
+      "duplicatePts": 0,
+      "clientDuplicatePts": 0,
+      "keyframes": 20,
+      "bytes": 4566032
+    },
+    "transport": {
+      "requestedReconnects": 2,
+      "intentionalDisconnects": 2,
+      "connections": 3,
+      "retries": 6,
+      "firstPacketMs": [
+        175,
+        337,
+        432
+      ],
+      "receivedBytes": 3755968
+    },
+    "cleanup": "released",
+    "displayReleased": true,
+    "consoleErrors": 0,
+    "stopped": null,
+    "clientError": null,
+    "encodedFpsMean": 27.534355706034656,
+    "verifiedMp4Samples": 578,
+    "lockedSamples": 20,
+    "powerSamples": 20,
+    "gameFpsFinal": 58,
+    "codecReleased": true,
+    "inputSurfaceReleased": true,
+    "muxReleased": true
+  },
+  "injectedAvc": {
+    "date": "2026-12-17T17:50:13.003Z",
+    "ok": false,
+    "requestedSeconds": 8,
+    "resolution": "1280x720",
+    "targetFps": 30,
+    "batteryStart": {
+      "temperatureC": 32.2,
+      "level": 68,
+      "health": 2,
+      "charging": false,
+      "status": 3,
+      "present": true
+    },
+    "batteryEnd": {
+      "temperatureC": 32.2,
+      "level": 68,
+      "health": 2,
+      "charging": false,
+      "status": 3,
+      "present": true
+    },
+    "frames": {
+      "encoded": 4,
+      "sent": 0,
+      "received": null,
+      "decoded": null,
+      "serverDropped": 0,
+      "clientDropped": null,
+      "duplicatePts": null,
+      "clientDuplicatePts": null,
+      "keyframes": 1,
+      "bytes": 3440
+    },
+    "transport": null,
+    "cleanup": "released",
+    "displayReleased": true,
+    "consoleErrors": 0,
+    "stopped": null,
+    "clientError": null,
+    "expectedFailurePassed": true,
+    "codecReleased": true,
+    "inputSurfaceReleased": true,
+    "muxReleased": true
+  },
+  "fallbackMjpeg": {
+    "date": "2026-12-17T17:50:29.165Z",
+    "ok": true,
+    "requestedSeconds": 8,
+    "resolution": "1280x720",
+    "targetFps": null,
+    "batteryStart": {
+      "temperatureC": 32.2,
+      "level": 68,
+      "health": 2,
+      "charging": false,
+      "status": 3,
+      "present": true
+    },
+    "batteryEnd": {
+      "temperatureC": 32.2,
+      "level": 68,
+      "health": 2,
+      "charging": false,
+      "status": 3,
+      "present": true
+    },
+    "frames": {
+      "encoded": null,
+      "sent": 93,
+      "received": 93,
+      "decoded": null,
+      "serverDropped": 0,
+      "clientDropped": null,
+      "duplicatePts": null,
+      "clientDuplicatePts": 0,
+      "keyframes": null,
+      "bytes": null
+    },
+    "transport": {
+      "requestedReconnects": 0,
+      "intentionalDisconnects": 0,
+      "connections": 1,
+      "retries": 0,
+      "firstPacketMs": [
+        461
+      ],
+      "receivedBytes": 1401072
+    },
+    "cleanup": "released",
+    "displayReleased": true,
+    "consoleErrors": 0,
+    "stopped": null,
+    "clientError": null,
+    "captureFpsMean": 39.80654761904762,
+    "captureErrors": 0,
+    "gameFpsFinal": 52
+  },
+  "fallbackCommandExit": 0,
+  "postSession": {
+    "labProcessDetected": false,
+    "labDisplayDetected": false,
+    "labForwardDetected": false
+  }
+}

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import {spawn,spawnSync} from 'node:child_process';
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
-import {FrameParser} from '../assets/player.js';import {MjpegParser} from './mjpeg.mjs';import {parseBattery,report,batterySafe,shouldFallback,parseInstrumentation,lockedEvidence} from './results.mjs';
+import {FrameParser,reconnectBounded} from '../assets/player.js';import {MjpegParser} from './mjpeg.mjs';import {parseBattery,report,batterySafe,shouldFallback,parseInstrumentation,lockedEvidence} from './results.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const cfg=JSON.parse(fs.readFileSync(path.join(root,'assets/lab-config.json'),'utf8'));
 const pkg='com.yoki.silentprobe';
 const opts=Object.fromEntries(process.argv.slice(2).map(a=>{let [k,...v]=a.replace(/^--/,'').split('=');return [k,v.join('=')||'1'];}));
-const mode=opts.mode||'avc',scenario=opts.scenario||'normal',seconds=Number(opts.seconds||6);
+const mode=opts.mode||'avc',scenario=opts.scenario||'normal',seconds=Number(opts.seconds||6),reconnects=Number(opts.reconnects||0);
+if(!Number.isInteger(reconnects)||reconnects<0||reconnects>3||(reconnects&&(mode==='gl'||seconds<12||opts['inject-failure'])))throw Error('Reconnects: 0..3, streaming sessions >=12s, no failure injection');
 if(!['avc','mjpeg','gl'].includes(mode)||!['normal','locked','background','no-audio'].includes(scenario)||!Number.isInteger(seconds)||seconds<1||seconds>90)throw Error('Invalid mode/scenario/duration');
 const adb=(...args)=>{let r=spawnSync('adb',args,{encoding:'utf8',timeout:5000});if(r.status!==0)throw Error('ADB command failed: '+args[0]);return r.stdout.trim();};
 const battery=()=>parseBattery(adb('shell','dumpsys','battery'));
@@ -15,17 +16,34 @@ function safe(b){return batterySafe(b,cfg.thermalStopTenths/10);}
 function commit(){let r=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8',cwd:root});return process.env.COMMIT_SHA|| (r.status===0?r.stdout.trim():null);}
 let metadata={commit:commit(),device:adb('shell','getprop','ro.product.model'),android:adb('shell','getprop','ro.build.version.release'),soc:adb('shell','getprop','ro.soc.model')||adb('shell','getprop','ro.board.platform'),scenario};
 if(adb('get-state')!=='device')throw Error('Authorized ADB device required');
-async function consume(url,kind,signal,stats){
-  let response=await fetch(url,{signal,cache:'no-store'});if(!response.ok)throw Error('stream HTTP '+response.status);
-  const parser=kind==='avc'?new FrameParser():new MjpegParser();let previous=null;
+const installed=adb('shell','dumpsys','package',pkg);metadata.apkVersionCode=Number(installed.match(/versionCode=(\d+)/)?.[1])||null;metadata.apkVersionName=installed.match(/versionName=([^\s]+)/)?.[1]??null;
+async function consume(url,kind,signal,stats,cutAfter=0){
+  const start=performance.now();let response=await fetch(url,{signal,cache:'no-store'});
+  if(!response.ok){await response.body?.cancel();throw Object.assign(Error('stream HTTP '+response.status),{retryable:[409,429,500,502,503,504].includes(response.status)});}
+  const parser=kind==='avc'?new FrameParser():new MjpegParser();let previous=null,count=0;
   for await(const chunk of response.body){
     for(const p of parser.push(chunk)){
-      stats.received++;stats.bytes+=p.data.length;
+      if(count===0){
+        if(kind==='avc'&&!p.key)throw Object.assign(Error('first AVC packet is not keyframe'),{retryable:false});
+        stats.connectionFirstPacketMs.push(Math.round(performance.now()-start));stats.connections++;
+      }
+      count++;stats.received++;stats.bytes+=p.data.length;
       if(kind==='avc'){if(p.key)stats.keyframes++;if(p.timestamp===previous)stats.duplicatePts++;previous=p.timestamp;}
       else{if(p.width!==640||p.height!==360)throw Error('MJPEG frame dimensions');}
+      if(cutAfter&&count>=cutAfter)return true;
     }
   }
   if(kind==='avc')parser.finish();
+  if(!count||cutAfter)throw Object.assign(Error('stream ended before requested packets'),{retryable:false});
+  return false;
+}
+async function churn(url,kind,signal,stats){
+  for(let i=0;i<=reconnects;i++){
+    await reconnectBounded(()=>consume(url,kind,signal,stats,i<reconnects?(kind==='avc'?30:10):0),{
+      signal,delays:[250,500,1000,2000],onRetry:()=>stats.connectionRetries++
+    });
+    if(i<reconnects)stats.intentionalDisconnects++;
+  }
 }
 async function run(kind,fps,size,inject=false){
   const before=battery();if(!safe(before))throw Error('Battery guard: stop (temperature, charge, health or telemetry)');
@@ -47,17 +65,18 @@ async function run(kind,fps,size,inject=false){
     if(port&&!inject){
       const base='http://127.0.0.1:'+port;
       let ready=false;for(let i=0;i<30&&!finished&&!stopped;i++){try{let r=await fetch(base+'/',{signal:AbortSignal.timeout(1000)});if(r.ok){await r.text();ready=true;break;}}catch{}await sleep(200);}
-      if(ready){client={received:0,bytes:0,keyframes:0,duplicatePts:0,decoded:null,dropped:null,latencies:[]};clientPromise=consume(base+(kind==='avc'?'/video':'/stream'),kind,controller.signal,client).catch(e=>{clientError=e.name;});}
+      if(ready){client={received:0,bytes:0,keyframes:0,duplicatePts:0,decoded:null,dropped:null,latencies:[],connections:0,connectionRetries:0,intentionalDisconnects:0,connectionFirstPacketMs:[]};clientPromise=churn(base+(kind==='avc'?'/video':'/stream'),kind,controller.signal,client).catch(e=>{clientError=e.message;});}
       else clientError='server_not_ready';
     }
-    await done;if(clientPromise)await Promise.race([clientPromise,sleep(1500)]);
-    const r=report({metadata:{...metadata,mode:kind,requestedFps:fps,requestedSize:size,expectedInjectedFailure:inject},raw,client,batteryStart:before,batteryEnd:battery()});
+    await done;if(clientPromise){let completed=false;await Promise.race([clientPromise.then(()=>{completed=true;}),sleep(1500)]);if(!completed){clientError='client_drain_timeout';controller.abort();await clientPromise;}}
+    const r=report({metadata:{...metadata,mode:kind,requestedFps:fps,requestedSize:size,expectedInjectedFailure:inject,requestedSeconds:seconds},raw,client,batteryStart:before,batteryEnd:battery()});
     if(stopped||clientError)r.ok=false;
     if(!inject&&scenario==='locked'&&!lockedEvidence(r.details))r.ok=false;
-    if(!inject&&kind!=='gl'&&(!client||client.received<1))r.ok=false;
+    if(!inject&&kind!=='gl'&&(!client||client.received<1||client.intentionalDisconnects!==reconnects||client.connections<reconnects+1))r.ok=false;
+    if(client)r.transport={requestedReconnects:reconnects,intentionalDisconnects:client.intentionalDisconnects,connections:client.connections,retries:client.connectionRetries,firstPacketMs:client.connectionFirstPacketMs,receivedBytes:client.bytes};
     if(!inject&&r.details.display_released!==true)r.ok=false;
     r.stopped=stopped;r.clientError=clientError;
-    r.expectedFailurePassed=inject&&parseInstrumentation(raw).result.error==='IOException: injected lifecycle failure'&&r.instrumentationCode===0&&r.details.display_released===true&&r.details.codec_released===true&&r.details.input_surface_released===true&&r.details.mux_released===true&&!r.failureKeys.some(k=>k.startsWith('cleanup_'));
+    r.expectedFailurePassed=inject&&!stopped&&parseInstrumentation(raw).result.error==='IOException: injected lifecycle failure'&&r.instrumentationCode===0&&r.details.display_released===true&&r.details.codec_released===true&&r.details.input_surface_released===true&&r.details.mux_released===true&&!r.failureKeys.some(k=>k.startsWith('cleanup_'));
     fs.mkdirSync(path.join(root,'results'),{recursive:true});
     const file=path.join(root,'results',new Date().toISOString().replace(/[:.]/g,'-')+'-'+kind+'.json');
     fs.writeFileSync(file,JSON.stringify(r,null,2)+'\n');console.log(JSON.stringify({file,ok:r.ok,expectedFailurePassed:r.expectedFailurePassed,frames:r.frames,temperatureC:r.batteryEnd.temperatureC,stopped}));
@@ -81,6 +100,6 @@ for(const [fps,size] of matrix){
     if(opts['inject-failure']==='1')ok=ok&&fallback.ok;
   }else if(opts.fallback==='1'&&opts['inject-failure']==='1'){ok=false;
   }
-  all&&=!!ok;if(!ok||!safe(battery()))break;
+  all&&=!!ok;if(!ok)break;if(!safe(battery())&&(fps!==matrix.at(-1)[0]||size!==matrix.at(-1)[1])){all=false;break;}
 }
 process.exitCode=all?0:1;

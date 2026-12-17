@@ -48,3 +48,11 @@ AVC e MJPEG agora amostram PowerManager e KeyguardManager no inicio, durante a s
 ### Novos testes de reconexao e fragmentacao
 
 O teste Node usa servidor HTTP em loopback real: responde 409, encerra a segunda resposta com pacote incompleto e envia um keyframe completo na terceira tentativa. Ha testes adicionais de fragmentacao de 1 MiB, truncamento, limite de retries, falha permanente e cancelamento durante backoff. Esses testes nao usam decoder real nem rede ADB, e nao substituem a validacao fisica V11 nem a regressao da V12.
+
+### V12 runner: desconexoes deliberadas e fallback fisico (17/12/2026)
+
+O runner suporta --reconnects=1..3 em sessoes de streaming de pelo menos 12 s. Cada desconexao deliberada ocorre apos 30 pacotes AVC ou 10 JPEGs; a nova conexao exige primeiro pacote keyframe no AVC. O relatorio distingue numero de conexoes, retries, bytes recebidos e tempo ate primeiro pacote de cada tentativa bem-sucedida (nao inclui retries anteriores nem decodificacao). O limite termico e o bloqueio durante carregamento continuam intactos.
+
+Evidencia nova, com APK V11 instalado e runner V12 em desenvolvimento: AVC 720p30 durante 20 s, duas desconexoes deliberadas, tres conexoes, seis retries, 458 pacotes recebidos, 578 amostras MP4 verificadas, 27,53 FPS de codificacao na janela de amostra, 20/20 amostras bloqueadas reportadas pelo APK antigo. Tempos do primeiro pacote nas tentativas bem-sucedidas: 175/337/432 ms. Vinte descartes reportados pelo servidor, nao zero. Em seguida a falha deliberada AVC liberou display/codec/surface/muxer e acionou MJPEG: 93/93 frames recebidos, zero descartes, saida 0 do comando combinado. Temperaturas 32,5 -> 32,5 C e 32,2 -> 32,2 C, sem carregamento; nenhum processo, display ou forward do laboratorio detectado apos a sessao. Evidencia sanitizada em docs/benchmarks/v12-runner-v11-reconnect-fallback.json. Nao e validacao do APK V12, decodificacao no Chrome ou prova de ausencia de vazamentos prolongados.
+
+O manifest candidato agora identifica versionCode 12 / versionName 2.1. Build unsigned local aprovado; nome historico do artefato mantido para compatibilidade com CI. Assinatura/instalacao local nao concluida nesta rodada.
