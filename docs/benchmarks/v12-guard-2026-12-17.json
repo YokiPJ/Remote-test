@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "stage": "v12-host-guard",
+  "date": "2026-12-17",
+  "android": 13,
+  "temperatureC": 34.5,
+  "batteryPercent": 58,
+  "charging": true,
+  "healthReported": 2,
+  "expected": "refuse_start",
+  "observed": "refuse_start",
+  "runnerExit": 1,
+  "laboratoryProcessDetectedAfter": false,
+  "laboratoryDisplayDetectedAfter": false,
+  "physicalStreamingStarted": false,
+  "fps": null,
+  "latencyCanvasMs": null
+}

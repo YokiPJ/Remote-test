@@ -11,3 +11,5 @@ O player usa WebCodecs, parsing incremental de cabeçalho de 13 bytes (uint32 ta
 Fallback é opt-in no runner físico, AVC → MJPEG somente após falha e limpeza verificada; o resultado AVC permanece falho. Nenhum fallback captura outra tela.
 
 Configuração central de resolução, FPS, duração, bitrate e limites em `assets/lab-config.json`; constantes de protocolo permanecem no código para validação de compatibilidade.
+
+Na revisão V12 em desenvolvimento, o runner exige bateria presente, descarregando, todas as fontes externas explicitamente desligadas e telemetria completa. A matriz de displays inclui 640×360, 960×540 e 1280×720; a saída MJPEG permanece 640×360 por compatibilidade. O limite de 90 s continua vigente até existir proteção independente do host e validação física.

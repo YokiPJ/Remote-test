@@ -1,6 +1,6 @@
 # YOKI Remote-test
 
-Laboratório privado e experimental para renderizar **um jogo próprio** em um display virtual Android e transmitir exclusivamente o conteúdo desse display. Sem root, sem captura da tela de outros aplicativos e sem contornar o bloqueio. A linha funcional é Silent Lab V11; esta revisão mantém seu escopo.
+Laboratório privado e experimental para renderizar **um jogo próprio** em um display virtual Android e transmitir exclusivamente o conteúdo desse display. Sem root, sem captura da tela de outros aplicativos e sem contornar o bloqueio. A linha funcional validada fisicamente é Silent Lab V11; V12 Stability está em desenvolvimento, preservando seu escopo.
 
 ## Comece aqui
 

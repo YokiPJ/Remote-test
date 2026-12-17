@@ -15,5 +15,7 @@
   "readTimeoutMs": 4000,
   "maxPacketBytes": 4000000,
   "thermalStopTenths": 395,
-  "seed": 187
+  "seed": 187,
+  "mediumWidth": 960,
+  "mediumHeight": 540
 }

@@ -28,7 +28,7 @@ public class Probe extends Instrumentation {
  AtomicInteger frames=new AtomicInteger(), colors=new AtomicInteger(), draws=new AtomicInteger(), clicks=new AtomicInteger(), glErrors=new AtomicInteger(),captureErrors=new AtomicInteger();
  HashSet<Integer> seen=new HashSet<>();
  volatile String renderer="unavailable";
- int w=480,h=270,target=60; public void onCreate(Bundle b){super.onCreate(b);if(b!=null){if("720".equals(b.getString("size"))){w=1280;h=720;} if("30".equals(b.getString("fps")))target=30;else if("120".equals(b.getString("fps")))target=120;}start();}
+ int w=480,h=270,target=60; public void onCreate(Bundle b){super.onCreate(b);if(b!=null){if("720".equals(b.getString("size"))){w=1280;h=720;}else if("540".equals(b.getString("size"))){w=960;h=540;}else if("360".equals(b.getString("size"))){w=640;h=360;} if("30".equals(b.getString("fps")))target=30;else if("120".equals(b.getString("fps")))target=120;}start();}
  public void onStart(){
   Bundle result=new Bundle();
   try {

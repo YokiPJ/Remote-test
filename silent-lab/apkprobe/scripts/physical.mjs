@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {spawn,spawnSync} from 'node:child_process';
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
-import {FrameParser} from '../assets/player.js';import {MjpegParser} from './mjpeg.mjs';import {parseBattery,report,batterySafe,shouldFallback} from './results.mjs';
+import {FrameParser} from '../assets/player.js';import {MjpegParser} from './mjpeg.mjs';import {parseBattery,report,batterySafe,shouldFallback,parseInstrumentation} from './results.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const cfg=JSON.parse(fs.readFileSync(path.join(root,'assets/lab-config.json'),'utf8'));
 const pkg='com.yoki.silentprobe';
@@ -56,7 +56,7 @@ async function run(kind,fps,size,inject=false){
     if(!inject&&kind!=='gl'&&(!client||client.received<1))r.ok=false;
     if(!inject&&r.details.display_released!==true)r.ok=false;
     r.stopped=stopped;r.clientError=clientError;
-    r.expectedFailurePassed=inject&&r.instrumentationCode===0&&r.details.display_released===true&&r.details.codec_released===true&&r.details.input_surface_released===true&&r.details.mux_released===true&&!r.failureKeys.some(k=>k.startsWith('cleanup_'));
+    r.expectedFailurePassed=inject&&parseInstrumentation(raw).result.error==='IOException: injected lifecycle failure'&&r.instrumentationCode===0&&r.details.display_released===true&&r.details.codec_released===true&&r.details.input_surface_released===true&&r.details.mux_released===true&&!r.failureKeys.some(k=>k.startsWith('cleanup_'));
     fs.mkdirSync(path.join(root,'results'),{recursive:true});
     const file=path.join(root,'results',new Date().toISOString().replace(/[:.]/g,'-')+'-'+kind+'.json');
     fs.writeFileSync(file,JSON.stringify(r,null,2)+'\n');console.log(JSON.stringify({file,ok:r.ok,expectedFailurePassed:r.expectedFailurePassed,frames:r.frames,temperatureC:r.batteryEnd.temperatureC,stopped}));
@@ -68,10 +68,10 @@ async function run(kind,fps,size,inject=false){
   }
 }
 if(opts.matrix&&mode==='gl')throw Error('Use AVC for the FPS/resolution matrix');
-const matrix=opts.matrix?[[30,360],[60,360],[30,720],[60,720]]:[[Number(opts.fps||30),Number(opts.size||720)]];
+const matrix=opts.matrix?[[30,360],[60,360],[30,540],[60,540],[30,720],[60,720]]:[[Number(opts.fps||30),Number(opts.size||720)]];
 let all=true;
 for(const [fps,size] of matrix){
-  if(![30,60].includes(fps)||![360,720].includes(size))throw Error('FPS 30/60 and size 360/720 only');
+  if(![30,60].includes(fps)||![360,540,720].includes(size))throw Error('FPS 30/60 and size 360/540/720 only');
   let r=await run(mode,fps,size,opts['inject-failure']==='1');
   let ok=opts['inject-failure']?r.expectedFailurePassed:r.ok;
   if(mode==='avc'&&shouldFallback(r,{enabled:opts.fallback==='1',inject:opts['inject-failure']==='1'})&&safe(battery())){

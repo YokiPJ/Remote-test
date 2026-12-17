@@ -18,8 +18,8 @@ final class LabConfig {
             j=new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
         }
         String size=args.getString("size","720");
-        if(!"720".equals(size)&&!"360".equals(size))throw new IllegalArgumentException("size must be 360 or 720");
-        width=j.getInt("360".equals(size)?"smallWidth":"width");height=j.getInt("360".equals(size)?"smallHeight":"height");
+        if(!"720".equals(size)&&!"540".equals(size)&&!"360".equals(size))throw new IllegalArgumentException("size must be 360, 540 or 720");
+        width=j.getInt("360".equals(size)?"smallWidth":"540".equals(size)?"mediumWidth":"width");height=j.getInt("360".equals(size)?"smallHeight":"540".equals(size)?"mediumHeight":"height");
         fps=Integer.parseInt(args.getString("fps",String.valueOf(j.getInt("targetFps"))));
         if(fps!=30&&fps!=60)throw new IllegalArgumentException("fps must be 30 or 60");
         stream="1".equals(args.getString("stream"));live=stream||"1".equals(args.getString("live"));

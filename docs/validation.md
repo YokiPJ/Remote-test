@@ -19,7 +19,7 @@ node scripts/physical.mjs --mode=avc --inject-failure
 node scripts/physical.mjs --mode=avc --fallback
 ```
 
-Bloqueie o aparelho manualmente antes do cenário locked. Background verifica operação no display próprio, não a visibilidade de outros apps. No-audio desabilita o áudio do próprio jogo, sem interceptar áudio do sistema. O teste de erro injeta falha após criação de recursos e verifica os flags de liberação. Matriz usa 360p/720p e 30/60 FPS; GL tem resolução pequena histórica de 480×270. Não confunda alvos com taxa medida.
+Bloqueie o aparelho manualmente antes do cenário locked. Background verifica operação no display próprio, não a visibilidade de outros apps. No-audio desabilita o áudio do próprio jogo, sem interceptar áudio do sistema. O teste de erro injeta falha após criação de recursos e verifica os flags de liberação. Matriz AVC usa 360p/540p/720p e 30/60 FPS. GL aceita os mesmos tamanhos explícitos; sem argumento, conserva o padrão histórico de 480×270. MJPEG preserva a saída 640×360, independentemente do tamanho do display. Não confunda alvos com taxa medida.
 
 O runner verifica temperatura da bateria (<39,5 °C), saúde reportada, carga ≥25%, ausência de carregamento e disponibilidade de telemetria. O limite é conservador para o dispositivo histórico, não garantia de segurança. Pare se houver calor anormal, instabilidade, inchaço ou odor. Nunca rode indefinidamente.
 
@@ -35,4 +35,8 @@ Commit original `39fe9cb502d14a6ca8558cbfd1cb8ab303c40a39`, V11, POCO X3 Pro / A
 
 O guard do runner rejeita telemetria ausente, estado de bateria desconhecido, fontes de energia inconsistentes, bateria ausente, nivel fora de 25–100% ou temperatura fora de 0–39,5 °C (limite superior exclusivo). O fallback exige opt-in e limpeza confirmada; `--mode=avc --inject-failure --fallback` permite testar a transicao, preservando o resultado de falha AVC e exigindo sucesso do MJPEG para aprovar a combinacao.
 
-Validacao local: 25 checks Java, 13 testes Node e lint aprovados. O novo guard recusou iniciar uma sessao no Android 13 durante carregamento (exit 1, sem processo ou display do laboratorio detectado). Fallback combinado ainda nao exercitado em aparelho nesta etapa; nenhuma nova medicao de FPS ou latencia. O APK permanece V11. Sessoes acima de 90 s, resolucao 540p e reconexao prolongada continuam pendentes.
+Validacao local: 25 checks Java, 13 testes Node e lint aprovados. O novo guard recusou iniciar uma sessao no Android 13 durante carregamento (exit 1, sem processo ou display do laboratorio detectado). Fallback combinado ainda nao exercitado em aparelho nesta etapa; nenhuma nova medicao de FPS ou latencia. O APK permanece V11. Sessões acima de 90 s e reconexão prolongada continuam pendentes.
+
+### Matriz V12 em desenvolvimento
+
+960×540 foi acrescentado à configuração do display, ao probe GL e ao runner. A resolução explícita 360 do probe GL agora corresponde a 640×360; a opção histórica sem tamanho permanece 480×270. O runner distingue a mensagem de falha injetada de falhas não relacionadas. A matriz estendida ainda precisa de validação física. Não foi instalado um novo APK.
