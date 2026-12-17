@@ -1,0 +1,8 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -u
+if [ "$#" -eq 0 ]; then echo 'Usage: run command [args...]'; exit 2; fi
+termux-wake-lock || exit 1
+trap 'termux-wake-unlock >/dev/null 2>&1 || true' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+"$@"

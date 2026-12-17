@@ -1,0 +1,15 @@
+*.jks
+*.keystore
+*.apk
+*.idsig
+*.dex
+*.class
+*.jar
+*.log
+*.mp4
+*.mjpeg
+*.bin
+node_modules/
+classes*/
+dex*/
+.env*
