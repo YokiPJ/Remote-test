@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {spawn,spawnSync} from 'node:child_process';
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
-import {FrameParser} from '../assets/player.js';import {MjpegParser} from './mjpeg.mjs';import {parseBattery,report} from './results.mjs';
+import {FrameParser} from '../assets/player.js';import {MjpegParser} from './mjpeg.mjs';import {parseBattery,report,batterySafe,shouldFallback} from './results.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const cfg=JSON.parse(fs.readFileSync(path.join(root,'assets/lab-config.json'),'utf8'));
 const pkg='com.yoki.silentprobe';
@@ -11,7 +11,7 @@ if(!['avc','mjpeg','gl'].includes(mode)||!['normal','locked','background','no-au
 const adb=(...args)=>{let r=spawnSync('adb',args,{encoding:'utf8',timeout:5000});if(r.status!==0)throw Error('ADB command failed: '+args[0]);return r.stdout.trim();};
 const battery=()=>parseBattery(adb('shell','dumpsys','battery'));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function safe(b){return b.temperatureC!==null&&b.temperatureC<cfg.thermalStopTenths/10&&b.health===2&&b.level>=25&&!b.charging;}
+function safe(b){return batterySafe(b,cfg.thermalStopTenths/10);}
 function commit(){let r=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8',cwd:root});return process.env.COMMIT_SHA|| (r.status===0?r.stdout.trim():null);}
 let metadata={commit:commit(),device:adb('shell','getprop','ro.product.model'),android:adb('shell','getprop','ro.build.version.release'),soc:adb('shell','getprop','ro.soc.model')||adb('shell','getprop','ro.board.platform'),scenario};
 if(adb('get-state')!=='device')throw Error('Authorized ADB device required');
@@ -74,8 +74,10 @@ for(const [fps,size] of matrix){
   if(![30,60].includes(fps)||![360,720].includes(size))throw Error('FPS 30/60 and size 360/720 only');
   let r=await run(mode,fps,size,opts['inject-failure']==='1');
   let ok=opts['inject-failure']?r.expectedFailurePassed:r.ok;
-  if(!ok&&opts.fallback&&mode==='avc'&&!opts['inject-failure']&&!r.stopped&&r.details.cleanup==='released'&&safe(battery())){
+  if(mode==='avc'&&shouldFallback(r,{enabled:opts.fallback==='1',inject:opts['inject-failure']==='1'})&&safe(battery())){
     let fallback=await run('mjpeg',30,size);console.log('Explicit fallback '+(fallback.ok?'passed':'failed')+'; AVC failure retained');
+    if(opts['inject-failure']==='1')ok=ok&&fallback.ok;
+  }else if(opts.fallback==='1'&&opts['inject-failure']==='1'){ok=false;
   }
   all&&=!!ok;if(!ok||!safe(battery()))break;
 }

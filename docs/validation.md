@@ -30,3 +30,9 @@ Para medir latência até o canvas, abra o player em Chrome compatível, sincron
 ## Evidência anterior à revisão
 
 Commit original `39fe9cb502d14a6ca8558cbfd1cb8ab303c40a39`, V11, POCO X3 Pro / Android 13 / Snapdragon 860: 90 s bloqueado, 2.597 frames MP4, 28,51 FPS médio, 54 eliminações registradas, 510 disparos, cinco partidas; 2.244 frames recebidos/decodificados na última amostra de PC; latência final mediana estimada 111 ms, P95 final 161 ms, bateria 35,0 → 36,2 °C. São medidas históricas, não execução da CI; logs brutos/IDs foram mantidos fora do Git. Condição de carga não foi registrada de forma confiável no teste original. V10 60 FPS foi pico, não sustentação. Não há teste de várias horas nem medição física do monitor.
+
+## V12 Stability — primeira etapa (17/12/2026)
+
+O guard do runner rejeita telemetria ausente, estado de bateria desconhecido, fontes de energia inconsistentes, bateria ausente, nivel fora de 25–100% ou temperatura fora de 0–39,5 °C (limite superior exclusivo). O fallback exige opt-in e limpeza confirmada; `--mode=avc --inject-failure --fallback` permite testar a transicao, preservando o resultado de falha AVC e exigindo sucesso do MJPEG para aprovar a combinacao.
+
+Validacao local: 25 checks Java, 13 testes Node e lint aprovados. O novo guard recusou iniciar uma sessao no Android 13 durante carregamento (exit 1, sem processo ou display do laboratorio detectado). Fallback combinado ainda nao exercitado em aparelho nesta etapa; nenhuma nova medicao de FPS ou latencia. O APK permanece V11. Sessoes acima de 90 s, resolucao 540p e reconexao prolongada continuam pendentes.

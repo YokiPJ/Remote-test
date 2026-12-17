@@ -8,7 +8,20 @@ export function parseInstrumentation(raw){
   }
   return {code,result,ok:code===-1&&!Object.keys(result).some(k=>k==='error'||k.endsWith('_error')||k.startsWith('cleanup_'))};
 }
-export function parseBattery(raw){const read=k=>{let v=raw.match(new RegExp('^\\s*'+k+':\\s*(\\d+)','m'));return v?Number(v[1]):null;};let temp=read('temperature'),status=read('status');return {temperatureC:temp===null?null:temp/10,level:read('level'),health:read('health'),charging:status===null?null:status===2||status===5,status};}
+export function parseBattery(raw){
+  const fields=Object.fromEntries(raw.split(/\r?\n/).map(line=>line.trim().split(/:\s*/,2)).filter(pair=>pair.length===2));
+  const read=k=>/^-?\d+$/.test(fields[k]??'')?Number(fields[k]):null;
+  const bool=k=>fields[k]==='true'?true:fields[k]==='false'?false:null;
+  const temp=read('temperature'),status=read('status'),sources=['AC powered','USB powered','Wireless powered'].map(bool);
+  const charging=sources.includes(true)||status===2||status===5?true:sources.every(v=>v===false)&&status===3?false:null;
+  return {temperatureC:temp===null?null:temp/10,level:read('level'),health:read('health'),charging,status,present:bool('present')};
+}
+export function batterySafe(b,limit=39.5){
+  return !!b&&Number.isFinite(b.temperatureC)&&b.temperatureC>=0&&b.temperatureC<limit&&b.health===2&&Number.isInteger(b.level)&&b.level>=25&&b.level<=100&&b.charging===false&&b.status===3&&b.present===true;
+}
+export function shouldFallback(r,{enabled=false,inject=false}={}){
+  return enabled===true&&!r.ok&&!r.stopped&&r.details?.cleanup==='released'&&r.details?.fallback_available===true&&Array.isArray(r.failureKeys)&&!r.failureKeys.some(k=>k.startsWith('cleanup_'))&&(!inject||r.expectedFailurePassed===true);
+}
 export function report({metadata={},raw='',client=null,batteryStart=null,batteryEnd=null,automatic=true}={}){
   const {result:r,code,ok}=parseInstrumentation(raw),fps=r.sample_ms>0&&Number.isFinite(r.sample_frames)?1000*r.sample_frames/r.sample_ms:null;
   return {schemaVersion:1,date:new Date().toISOString(),...metadata,automatic,instrumentationCode:code,ok,batteryStart,batteryEnd,
