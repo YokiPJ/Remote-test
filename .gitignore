@@ -8,8 +8,14 @@
 *.log
 *.mp4
 *.mjpeg
+*.h264
 *.bin
+*.png
+*.jpg
 node_modules/
 classes*/
 dex*/
+build/
+results/
 .env*
+!*.example

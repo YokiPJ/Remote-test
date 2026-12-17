@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.yoki.silentprobe" android:versionCode="11" android:versionName="2.0">
-<uses-sdk android:minSdkVersion="29" android:targetSdkVersion="33"/>
-<application android:label="YOKI Silent Probe" android:debuggable="true" android:allowBackup="false" android:hardwareAccelerated="true"><activity android:name=".TestActivity" android:exported="false" android:resizeableActivity="true"/></application>
-<instrumentation android:name=".Probe" android:targetPackage="com.yoki.silentprobe" android:label="Private display test"/>
-<instrumentation android:name=".WebProbe" android:targetPackage="com.yoki.silentprobe" android:label="Local game test"/><instrumentation android:name=".AvcProbe" android:targetPackage="com.yoki.silentprobe" android:label="Private AVC game test"/></manifest>
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="33"/>
+  <application android:label="YOKI Silent Probe" android:debuggable="false" android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true">
+    <activity android:name=".TestActivity" android:exported="false" android:resizeableActivity="true"/>
+  </application>
+  <instrumentation android:name=".Probe" android:targetPackage="com.yoki.silentprobe" android:label="Private display test"/>
+  <instrumentation android:name=".WebProbe" android:targetPackage="com.yoki.silentprobe" android:label="Local game test"/>
+  <instrumentation android:name=".AvcProbe" android:targetPackage="com.yoki.silentprobe" android:label="Private AVC game test"/>
+</manifest>

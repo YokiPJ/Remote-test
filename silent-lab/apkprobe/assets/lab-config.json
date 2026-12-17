@@ -1,0 +1,19 @@
+{
+  "width": 1280,
+  "height": 720,
+  "smallWidth": 640,
+  "smallHeight": 360,
+  "densityDpi": 160,
+  "targetFps": 30,
+  "bitrate": 2000000,
+  "keyframeSeconds": 1,
+  "jpegQuality": 70,
+  "jpegIntervalMs": 80,
+  "maxDurationSeconds": 90,
+  "defaultDurationSeconds": 20,
+  "maxQueueFrames": 12,
+  "readTimeoutMs": 4000,
+  "maxPacketBytes": 4000000,
+  "thermalStopTenths": 395,
+  "seed": 187
+}

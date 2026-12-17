@@ -1,21 +1,31 @@
 package com.yoki.silentprobe;
-import android.app.*;
-import android.content.*;
-import android.graphics.*;
-import android.hardware.display.*;
-import android.media.*;
-import android.os.*;
-import android.view.*;
-import android.widget.*;
-import android.opengl.*;
-import java.nio.*;
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.app.Presentation;
+import android.content.Context;
+import android.graphics.PixelFormat;
+import android.media.Image;
+import android.media.ImageReader;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.HashSet;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 public class Probe extends Instrumentation {
- VirtualDisplay vd; ImageReader reader; Presentation p; GLSurfaceView gl; Button button; HandlerThread ht;
- AtomicInteger frames=new AtomicInteger(), colors=new AtomicInteger(), draws=new AtomicInteger(), clicks=new AtomicInteger(), glErrors=new AtomicInteger();
+ PrivateDisplay vd; ImageReader reader; Presentation p; GLSurfaceView gl; Button button; HandlerThread ht;
+ AtomicInteger frames=new AtomicInteger(), colors=new AtomicInteger(), draws=new AtomicInteger(), clicks=new AtomicInteger(), glErrors=new AtomicInteger(),captureErrors=new AtomicInteger();
  HashSet<Integer> seen=new HashSet<>();
  volatile String renderer="unavailable";
  int w=480,h=270,target=60; public void onCreate(Bundle b){super.onCreate(b);if(b!=null){if("720".equals(b.getString("size"))){w=1280;h=720;} if("120".equals(b.getString("fps")))target=120;}start();}
@@ -25,13 +35,11 @@ public class Probe extends Instrumentation {
    Context ctx=getTargetContext();
    ht=new HandlerThread("Reader"); ht.start();
    reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,3);
-   reader.setOnImageAvailableListener(r->{try(Image im=r.acquireLatestImage()){if(im!=null){frames.incrementAndGet(); Image.Plane pl=im.getPlanes()[0]; int offset=(h/2)*pl.getRowStride()+(w/2)*pl.getPixelStride(); int pixel=pl.getBuffer().getInt(offset); if(seen.add(pixel))colors.incrementAndGet();}}catch(Exception e){}},new Handler(ht.getLooper()));
-   DisplayManager dm=(DisplayManager)ctx.getSystemService(Context.DISPLAY_SERVICE);
-   vd=dm.createVirtualDisplay("YOKI-Private-GL-Test",w,h,160,reader.getSurface(),DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY|DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION);
-   if(vd==null)throw new Exception("null display");
-   result.putInt("display_id",vd.getDisplay().getDisplayId());
+   reader.setOnImageAvailableListener(r->{try(Image im=r.acquireLatestImage()){if(im!=null){frames.incrementAndGet(); Image.Plane pl=im.getPlanes()[0]; int offset=(h/2)*pl.getRowStride()+(w/2)*pl.getPixelStride(); int pixel=pl.getBuffer().getInt(offset); if(seen.add(pixel))colors.incrementAndGet();}}catch(Exception e){captureErrors.incrementAndGet();android.util.Log.w("YokiGL","capture failed",e);}},new Handler(ht.getLooper()));
+   vd=new PrivateDisplay(ctx,"YOKI-Private-GL-Test",w,h,160,reader.getSurface());
+   result.putInt("display_id",vd.display().getDisplayId());
    runOnMainSync(()->{
-    p=new Presentation(ctx,vd.getDisplay());
+    p=new Presentation(ctx,vd.display());
     FrameLayout root=new FrameLayout(p.getContext());
     gl=new GLSurfaceView(p.getContext());gl.setEGLContextClientVersion(2);
     gl.setRenderer(new Scene());gl.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
@@ -44,11 +52,11 @@ public class Probe extends Instrumentation {
    int startDraws=draws.get(), startFrames=frames.get(); long begin=SystemClock.elapsedRealtime(); long startNs=SystemClock.elapsedRealtimeNanos(); int requested=target*6; for(int i=0;i<requested;i++){gl.requestRender(); long due=startNs+(i+1)*1000000000L/target; long rest=due-SystemClock.elapsedRealtimeNanos();if(rest>0)Thread.sleep(rest/1000000L,(int)(rest%1000000L));} result.putInt("requested",requested);result.putInt("target_fps",target);result.putString("resolution",w+"x"+h); long duration=SystemClock.elapsedRealtime()-begin; result.putLong("benchmark_ms",duration);result.putInt("benchmark_draws",draws.get()-startDraws);result.putInt("benchmark_frames",frames.get()-startFrames);
    runOnMainSync(()->{long t=SystemClock.uptimeMillis(); MotionEvent d=MotionEvent.obtain(t,t,MotionEvent.ACTION_DOWN,30,20,0);MotionEvent u=MotionEvent.obtain(t,t+30,MotionEvent.ACTION_UP,30,20,0);button.dispatchTouchEvent(d);button.dispatchTouchEvent(u);d.recycle();u.recycle();});
    Thread.sleep(400);
-   result.putInt("frames",frames.get());result.putInt("distinct_sample_colors",colors.get());result.putInt("gl_draws",draws.get());result.putInt("gl_errors",glErrors.get());result.putInt("local_button_clicks",clicks.get());result.putString("gl_renderer",renderer);result.putInt("display_state",vd.getDisplay().getState());
-  }catch(Throwable e){result.putString("error",android.util.Log.getStackTraceString(e));}
-  finally{try{runOnMainSync(()->{if(TestActivity.current!=null)TestActivity.current.finish();if(p!=null)p.dismiss();});}catch(Throwable e){} if(vd!=null)vd.release();if(reader!=null)reader.close();if(ht!=null)ht.quitSafely();}
-  result.putString("cleanup","released");
-  finish(result.containsKey("error")?Activity.RESULT_CANCELED:Activity.RESULT_OK,result);
+   result.putInt("frames",frames.get());result.putInt("distinct_sample_colors",colors.get());result.putInt("gl_draws",draws.get());result.putInt("gl_errors",glErrors.get());result.putInt("local_button_clicks",clicks.get());result.putString("gl_renderer",renderer);result.putInt("display_state",vd.display().getState());
+  }catch(Exception e){ProbeResults.error(result,"error",e);}
+  finally{ProbeResults.cleanup(result,"presentation",()->runOnMainSync(()->{if(TestActivity.current!=null)TestActivity.current.finish();if(gl!=null)gl.onPause();if(p!=null)p.dismiss();}));if(vd!=null){ProbeResults.cleanup(result,"display",()->vd.close());result.putBoolean("display_released",vd.released());if(!vd.released())result.putString("cleanup_display","display still registered");}if(reader!=null)ProbeResults.cleanup(result,"listener",()->reader.setOnImageAvailableListener(null,null));if(ht!=null){ht.quitSafely();ProbeResults.cleanup(result,"reader_thread",()->ht.join(1500));}if(reader!=null)ProbeResults.cleanup(result,"reader",()->reader.close());}
+  result.putInt("capture_errors",captureErrors.get());if(captureErrors.get()>0)result.putString("capture_error","reader callback failed");result.putString("cleanup",ProbeResults.cleanupOk(result)?"released":"see result errors");
+  finish(ProbeResults.ok(result)?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
  }
  class Scene implements GLSurfaceView.Renderer {
   int prog, pos, col; FloatBuffer verts;
