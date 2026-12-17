@@ -25,4 +25,10 @@ Cliente de teste HTTP validou recebimento, não decodificação ou latência. N�
 
 ## Limitações
 
-Não foram versionados APK, chaves, logs brutos, IP, IDs de sessão ou gravações. Os JSON gerados permanecem locais e o commit não estava disponível no staging durante a coleta; a associação à revisão acima foi feita posteriormente. A tela estava acordada; bloqueio físico da revisão, reconexão em navegador real, fallback forçado e cenário background ainda precisam de execução específica. Os resultados de tela bloqueada do V11 original estão preservados em [validation.md](validation.md).
+Não foram versionados APK, chaves, logs brutos, IP, IDs de sessão ou gravações. Os JSON gerados permanecem locais e o commit não estava disponível no staging durante a coleta; a associação à revisão acima foi feita posteriormente. A tela estava acordada; bloqueio físico da revisão, reconexão em navegador real e fallback forçado ainda precisam de execução específica. Os resultados de tela bloqueada do V11 original estão preservados em [validation.md](validation.md).
+
+## Validação complementar
+
+Chrome headless no PC, cenário background, 720p30, 20 s: 616 amostras MP4 verificadas, 596 frames em 20,032 s na janela de medição (29,75 FPS), 112 disparos, 19 eliminações, dois rounds, zero erros de console; display, codec, superfície e muxer liberados. Bateria 34,5 °C inicial/final, 57%, descarregando. Na última amostra do cliente: 298 decodificados / 347 recebidos; 36 descartes explícitos, além de frames pendentes ou descartados no reset. Latência estimada até canvas: 60 amostras, média 125,08 ms, mediana 80 ms, P95 112 ms, P99 1673 ms (inclui inicialização); menor RTT de sincronização 39 ms. Não mede monitor físico.
+
+CI: [execução 2](https://github.com/YokiPJ/Remote-test/actions/runs/50111570782), commit `566a1f9d57c3968810d0b46b6d78478013ff1af2`: Java 8 e 17 aprovados, testes rápidos, lint, build Android unsigned e upload temporário. A primeira execução falhou na instalação de ferramentas SDK e foi corrigida. Esta atualização é exclusivamente documental.
