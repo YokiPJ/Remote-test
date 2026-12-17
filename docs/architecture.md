@@ -13,3 +13,7 @@ Fallback é opt-in no runner físico, AVC → MJPEG somente após falha e limpez
 Configuração central de resolução, FPS, duração, bitrate e limites em `assets/lab-config.json`; constantes de protocolo permanecem no código para validação de compatibilidade.
 
 Na revisão V12 em desenvolvimento, o runner exige bateria presente, descarregando, todas as fontes externas explicitamente desligadas e telemetria completa. A matriz de displays inclui 640×360, 960×540 e 1280×720; a saída MJPEG permanece 640×360 por compatibilidade. O limite de 90 s continua vigente até existir proteção independente do host e validação física.
+
+### V12 — reconexao e parser AVC
+
+O parser incremental usa um cabecalho fixo de 13 bytes e uma alocacao por payload validado, evitando copiar todo o prefixo a cada fragmento. O player inicia uma nova sessao de decoder por tentativa, libera o reader e o decoder, ignora callbacks antigos e permite ate quatro retries com backoff de 250/500/1000/2000 ms. Erros permanentes (WebCodecs/codec indisponivel ou HTTP nao transitorio) nao provocam retries. Pagehide cancela a cadeia. EOF normal e perda na fronteira de pacote ainda sao indistinguiveis no protocolo; por isso EOF aciona retries limitados. firstCanvasMs mede o tempo local da tentativa ate o primeiro desenho, nao latencia do jogo ao monitor. A melhoria de FPS e latencia precisa de benchmark fisico.

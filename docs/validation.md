@@ -44,3 +44,7 @@ Validacao local: 25 checks Java, 13 testes Node e lint aprovados. O novo guard r
 ### Evidencia de tela bloqueada (V12)
 
 AVC e MJPEG agora amostram PowerManager e KeyguardManager no inicio, durante a sessao e ao final. O runner exige pelo menos duas amostras e igualdade entre total, nao interativas e bloqueadas; a ausencia de telemetria nao aprova o teste. Sao amostras discretas, nao prova de estado continuo entre elas. O APK novo precisa ser instalado antes do teste; GL nao oferece essa evidencia e o runner rejeita o cenario locked nesse modo. Nenhuma configuracao de tela ou bloqueio e alterada. A sessao fisica permanece pendente enquanto o dispositivo esta carregando; a protecao da bateria nao foi relaxada.
+
+### Novos testes de reconexao e fragmentacao
+
+O teste Node usa servidor HTTP em loopback real: responde 409, encerra a segunda resposta com pacote incompleto e envia um keyframe completo na terceira tentativa. Ha testes adicionais de fragmentacao de 1 MiB, truncamento, limite de retries, falha permanente e cancelamento durante backoff. Esses testes nao usam decoder real nem rede ADB, e nao substituem a validacao fisica V11 nem a regressao da V12.
