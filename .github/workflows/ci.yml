@@ -33,18 +33,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install pinned SDK
-        run: sdkmanager "platforms;android-33" "build-tools;34.0.0"
+      - name: Install pinned SDK using runner's preinstalled command-line tools
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER=$(command -v sdkmanager); fi
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-33" "build-tools;34.0.0"
+          echo "ANDROID_BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_ENV"
+          echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-33/android.jar" >> "$GITHUB_ENV"
       - name: Check and fast tests
         run: |
           bash build.sh --check
           bash scripts/test-fast.sh
           if git ls-files | grep -E '\.(apk|jks|keystore|idsig|mp4|mjpeg|h264|log|bin)$'; then echo 'Forbidden tracked artifact'; exit 1; fi
       - name: Clean Android build
-        env:
-          ANDROID_BUILD_TOOLS: ${{ env.ANDROID_HOME }}/build-tools/34.0.0
-          ANDROID_JAR: ${{ env.ANDROID_HOME }}/platforms/android-33/android.jar
         run: |
           bash build.sh --clean
           bash build.sh --unsigned
