@@ -1,7 +1,6 @@
 package com.yoki.silentprobe;
 
 import android.app.Activity;
-import android.app.KeyguardManager;
 import android.content.Context;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
@@ -9,7 +8,6 @@ import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.os.Bundle;
-import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.Surface;
 import java.io.File;
@@ -82,16 +80,12 @@ public final class AvcProbe extends BaseWebProbe {
             js("window.strikezone.start();if(window.yokiLabStart)window.yokiLabStart();true");Thread.sleep(800);
             int base=encoded.get();long baseBytes=bytes.get(),begin=SystemClock.elapsedRealtime();
             r.putString("before",js("window.strikezone.stats()"));
-            PowerManager pm=(PowerManager)ctx.getSystemService(Context.POWER_SERVICE);
-            KeyguardManager km=(KeyguardManager)ctx.getSystemService(Context.KEYGUARD_SERVICE);
-            int samples=0,locked=0;
+            PowerSamples power=new PowerSamples(ctx);power.sample(r);
             while(SystemClock.elapsedRealtime()-begin<config.seconds*1000L){
                 if(drainError!=null)throw new IOException("encoder failed: "+drainError);
-                Thread.sleep(1000);samples++;
-                if(!pm.isInteractive()&&km.isKeyguardLocked())locked++;
+                Thread.sleep(1000);power.sample(r);
             }
-            r.putInt("power_samples",samples);r.putInt("locked_samples",locked);
-            if("locked".equals(config.scenario)&&locked!=samples)throw new IOException("locked scenario not maintained");
+            power.sample(r);power.requireLocked(config.scenario);
             r.putString("gameplay",js("JSON.stringify(window.yokiLab)"));
             r.putLong("sample_ms",SystemClock.elapsedRealtime()-begin);r.putInt("sample_frames",encoded.get()-base);r.putLong("sample_bytes",bytes.get()-baseBytes);
             r.putString("after",js("window.strikezone.stats()"));r.putInt("display_state",display.display().getState());

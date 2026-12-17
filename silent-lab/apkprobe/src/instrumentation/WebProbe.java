@@ -56,10 +56,11 @@ public final class WebProbe extends BaseWebProbe {
             }
         }catch(Exception e){captureErrors.incrementAndGet();shot="failed";android.util.Log.w("YokiCapture","frame capture failed",e);}
     }
-    private void mailbox(Bundle r)throws Exception{
+    private void mailbox(Bundle r,PowerSamples power)throws Exception{
         File command=new File(dir,"command");command.delete();write("status","READY "+js("window.strikezone.stats()"));
-        long stop=SystemClock.elapsedRealtime()+config.seconds*1000L;int count=0;
+        long stop=SystemClock.elapsedRealtime()+config.seconds*1000L;int count=0;long nextSample=SystemClock.elapsedRealtime()+1000;
         while(SystemClock.elapsedRealtime()<stop){
+            if(SystemClock.elapsedRealtime()>=nextSample){power.sample(r);nextSample=SystemClock.elapsedRealtime()+1000;}
             if(command.exists()){
                 String line;try(BufferedReader br=new BufferedReader(new FileReader(command))){line=br.readLine();}command.delete();
                 if(line==null||line.length()>256)continue;
@@ -93,9 +94,11 @@ public final class WebProbe extends BaseWebProbe {
             reader.setOnImageAvailableListener(this::capture,new Handler(worker.getLooper()));
             openGame(ctx,reader.getSurface(),"YOKI-Private-Game-Test",r);
             js("window.strikezone.start();true");
+            PowerSamples power=new PowerSamples(ctx);power.sample(r);
             long begin=SystemClock.elapsedRealtime();int base=frames.get();
-            if(config.live){if("1".equals(args.getString("autoplay")))js("if(window.yokiLabStart)window.yokiLabStart();true");mailbox(r);}
-            else{js("if(window.yokiLabStart)window.yokiLabStart();true");Thread.sleep(config.seconds*1000L);}
+            if(config.live){if("1".equals(args.getString("autoplay")))js("if(window.yokiLabStart)window.yokiLabStart();true");mailbox(r,power);}
+            else{js("if(window.yokiLabStart)window.yokiLabStart();true");for(int i=0;i<config.seconds;i++){Thread.sleep(1000);power.sample(r);}}
+            power.sample(r);power.requireLocked(config.scenario);
             r.putLong("sample_ms",SystemClock.elapsedRealtime()-begin);r.putInt("sample_frames",frames.get()-base);
             r.putString("after",js("window.strikezone.stats()"));r.putString("gameplay",js("JSON.stringify(window.yokiLab||null)"));r.putInt("display_state",display.display().getState());
         }catch(Exception e){ProbeResults.error(r,"error",e);}

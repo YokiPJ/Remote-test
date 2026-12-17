@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {spawn,spawnSync} from 'node:child_process';
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
-import {FrameParser} from '../assets/player.js';import {MjpegParser} from './mjpeg.mjs';import {parseBattery,report,batterySafe,shouldFallback,parseInstrumentation} from './results.mjs';
+import {FrameParser} from '../assets/player.js';import {MjpegParser} from './mjpeg.mjs';import {parseBattery,report,batterySafe,shouldFallback,parseInstrumentation,lockedEvidence} from './results.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const cfg=JSON.parse(fs.readFileSync(path.join(root,'assets/lab-config.json'),'utf8'));
 const pkg='com.yoki.silentprobe';
@@ -53,6 +53,7 @@ async function run(kind,fps,size,inject=false){
     await done;if(clientPromise)await Promise.race([clientPromise,sleep(1500)]);
     const r=report({metadata:{...metadata,mode:kind,requestedFps:fps,requestedSize:size,expectedInjectedFailure:inject},raw,client,batteryStart:before,batteryEnd:battery()});
     if(stopped||clientError)r.ok=false;
+    if(!inject&&scenario==='locked'&&!lockedEvidence(r.details))r.ok=false;
     if(!inject&&kind!=='gl'&&(!client||client.received<1))r.ok=false;
     if(!inject&&r.details.display_released!==true)r.ok=false;
     r.stopped=stopped;r.clientError=clientError;
@@ -67,6 +68,7 @@ async function run(kind,fps,size,inject=false){
     if(port)try{adb('forward','--remove','tcp:'+port);}catch{}
   }
 }
+if(mode==='gl'&&scenario==='locked')throw Error('Locked evidence requires AVC or MJPEG');
 if(opts.matrix&&mode==='gl')throw Error('Use AVC for the FPS/resolution matrix');
 const matrix=opts.matrix?[[30,360],[60,360],[30,540],[60,540],[30,720],[60,720]]:[[Number(opts.fps||30),Number(opts.size||720)]];
 let all=true;

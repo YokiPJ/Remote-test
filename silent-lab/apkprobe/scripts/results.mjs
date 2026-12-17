@@ -31,3 +31,8 @@ export function report({metadata={},raw='',client=null,batteryStart=null,battery
     details:Object.fromEntries(Object.entries(r).filter(([k])=>!['display_id','error','drain_error','verify_error','console_error','capture_error'].includes(k)&&!k.startsWith('cleanup_'))),
     failureKeys:Object.keys(r).filter(k=>k==='error'||k.endsWith('_error')||k.startsWith('cleanup_'))};
 }
+
+export function lockedEvidence(details){
+  const {power_samples:n,locked_samples:l,noninteractive_samples:i}=details??{};
+  return Number.isInteger(n)&&n>=2&&l===n&&i===n;
+}

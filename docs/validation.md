@@ -40,3 +40,7 @@ Validacao local: 25 checks Java, 13 testes Node e lint aprovados. O novo guard r
 ### Matriz V12 em desenvolvimento
 
 960×540 foi acrescentado à configuração do display, ao probe GL e ao runner. A resolução explícita 360 do probe GL agora corresponde a 640×360; a opção histórica sem tamanho permanece 480×270. O runner distingue a mensagem de falha injetada de falhas não relacionadas. A matriz estendida ainda precisa de validação física. Não foi instalado um novo APK.
+
+### Evidencia de tela bloqueada (V12)
+
+AVC e MJPEG agora amostram PowerManager e KeyguardManager no inicio, durante a sessao e ao final. O runner exige pelo menos duas amostras e igualdade entre total, nao interativas e bloqueadas; a ausencia de telemetria nao aprova o teste. Sao amostras discretas, nao prova de estado continuo entre elas. O APK novo precisa ser instalado antes do teste; GL nao oferece essa evidencia e o runner rejeita o cenario locked nesse modo. Nenhuma configuracao de tela ou bloqueio e alterada. A sessao fisica permanece pendente enquanto o dispositivo esta carregando; a protecao da bateria nao foi relaxada.
