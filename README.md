@@ -2,6 +2,12 @@
 
 Laboratório privado e experimental para renderizar **um jogo próprio** em um display virtual Android e transmitir exclusivamente o conteúdo desse display. Sem root, sem captura da tela de outros aplicativos e sem contornar o bloqueio. A linha funcional validada fisicamente é Silent Lab V11; V12 Stability está em desenvolvimento, preservando seu escopo.
 
+## Status atual — V12 Stability
+
+A V12 já possui guard de bateria/telemetria, reconexão AVC limitada, validação de keyframe, fallback MJPEG, verificações de liberação de recursos e amostragem de estado bloqueado. O manifest candidato usa versionCode 12 / versionName 2.1.
+
+**Importante:** a evidência física de reconexão/fallback registrada até aqui foi executada com o APK V11 instalado e o runner V12. O build unsigned da V12 foi reportado como aprovado, mas assinatura/instalação e a regressão física completa da V12 continuam pendentes. Portanto, V11 permanece a última baseline fisicamente validada. Consulte o [relatório da V12](docs/releases/v12-stability.md), o [changelog](CHANGELOG.md) e o [índice de evidências](docs/benchmarks/README.md).
+
 ## Comece aqui
 
 - Android 10/API 29 ou superior; Android 13 é a plataforma originalmente validada.
@@ -56,7 +62,13 @@ silent-lab/apkprobe/
   scripts/             lint, testes rápidos, runner físico e relatórios
   tests/               testes rápidos sem Android
   build/               saída local ignorada pelo Git
-docs/                  arquitetura, segurança e evidências
+docs/
+  releases/             notas por versão
+  benchmarks/           evidências JSON sanitizadas e índice
+  architecture.md       arquitetura
+  security.md           segurança e dados
+  validation.md         matriz e procedimentos de validação
+CHANGELOG.md             histórico de mudanças
 ```
 
 ## Evidência histórica V11 (17/12/2026)
